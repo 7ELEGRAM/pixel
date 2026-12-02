@@ -1,5 +1,5 @@
 // ============================================
-// بازی نقاشی پیکسلی مشترک - نسخه نهایی (زوم پیشرفته)
+// بازی نقاشی پیکسلی مشترک - نسخه نهایی (اصلاح باگ‌ها)
 // ============================================
 
 const HTML_PAGE = `<!DOCTYPE html>
@@ -53,7 +53,7 @@ const HTML_PAGE = `<!DOCTYPE html>
     background: rgba(255, 255, 255, 0.05);
     padding: 5px 15px; border-radius: 20px;
     border: 1px solid rgba(255, 255, 255, 0.1);
-    direction: ltr; /* برای نمایش صحیح آیدی */
+    direction: ltr;
     display: flex; align-items: center; gap: 6px;
   }
   .developer-info span { color: var(--cyan); font-weight: bold; }
@@ -70,26 +70,26 @@ const HTML_PAGE = `<!DOCTYPE html>
   }
   @keyframes pulse { 0% { opacity: 1; } 50% { opacity: 0.5; } 100% { opacity: 1; } }
 
-  /* کانتینر بوم با قابلیت Pan & Zoom */
+  /* کانتینر بوم */
   #canvas-container {
     flex: 1; position: relative; overflow: hidden;
     background: #050505; cursor: grab;
+    touch-action: none; /* جلوگیری از اسکرول صفحه در موبایل */
   }
   #canvas-container:active { cursor: grabbing; }
   
-  /* برای اینکه موس روی خود بوم حالت کراس‌هیر داشته باشه */
   canvas {
     position: absolute; top: 50%; left: 50%;
     transform-origin: center center;
     display: block; image-rendering: pixelated;
-    background: #0d0d12;
+    background: #ffffff; /* پس‌زمینه سفید */
     border-radius: 4px;
     border: 1px solid #333;
     box-shadow: 0 0 50px rgba(0,0,0,0.9), 0 0 30px var(--primary-glow);
     cursor: crosshair;
   }
 
-  /* نوار ابزار شناور پایین */
+  /* نوار ابزار */
   #toolbar {
     position: absolute; bottom: 20px; left: 50%; transform: translateX(-50%);
     background: var(--panel-bg); backdrop-filter: blur(16px);
@@ -153,7 +153,7 @@ const HTML_PAGE = `<!DOCTYPE html>
     #toolbar { flex-direction: column; width: 95%; bottom: 10px; gap: 10px; padding: 10px; }
     .palette-group { max-width: 100%; }
     .tool-icons { border: none; padding: 0; }
-    .developer-info { display: none; } /* در موبایل برای تمیزی مخفی میشود */
+    .developer-info { display: none; }
   }
 </style>
 </head>
@@ -170,7 +170,7 @@ const HTML_PAGE = `<!DOCTYPE html>
 
   <div id="canvas-container">
     <canvas id="pixelCanvas" width="96" height="96"></canvas>
-    <div id="hint">برای شروع، یک پیکسل را انتخاب کنید</div>
+    <div id="hint">با کلیک بیرون بوم، می‌توانید بوم را جابجا کنید. برای زوم از اسکرول استفاده کنید.</div>
   </div>
 
   <div id="toolbar">
@@ -212,39 +212,36 @@ const HTML_PAGE = `<!DOCTYPE html>
   let selectedColor = '#ff0000';
   let currentTool = 'select';
   let ws = null;
-  let pixels = new Array(SIZE * SIZE).fill('#0d0d12');
+  
+  // پس‌زمینه سفید برای پیکسل‌ها
+  let pixels = new Array(SIZE * SIZE).fill('#ffffff'); 
   let selectedPixelIndex = -1;
 
   // --- سیستم زوم و پن ---
   let scale = 1;
-  const BASE_SIZE = 600; // اندازه پایه بوم در پیکسل
+  const BASE_SIZE = 600; 
   let panX = 0, panY = 0;
   let isDragging = false;
   let startX, startY;
+  let dragMoved = false;
 
-  // تنظیم ابعاد اولیه بوم
   canvas.style.width = BASE_SIZE + 'px';
   canvas.style.height = BASE_SIZE + 'px';
   
   function updateTransform() {
-    // حرکت دادن بوم بر اساس panX و panY و بزرگنمایی
     canvas.style.transform = \`translate(calc(-50% + \${panX}px), calc(-50% + \${panY}px)) scale(\${scale})\`;
   }
 
-  // رویدادهای زوم با غلتک موس (کامپیوتر)
+  // زوم با غلتک
   container.addEventListener('wheel', (e) => {
-    e.preventDefault(); // جلوگیری از اسکرول صفحه
-    
-    // محاسبه زوم
+    e.preventDefault();
     const zoomIntensity = 0.1;
     const delta = e.deltaY > 0 ? -zoomIntensity : zoomIntensity;
-    const newScale = Math.min(Math.max(0.5, scale + delta), 5); // محدودیت زوم بین 0.5x تا 5x
-    
-    scale = newScale;
+    scale = Math.min(Math.max(0.5, scale + delta), 5);
     updateTransform();
   }, { passive: false });
 
-  // رویدادهای زوم با دو انگشت (موبایل)
+  // زوم با دو انگشت (موبایل)
   let initialDistance = 0;
   container.addEventListener('touchstart', (e) => {
     if (e.touches.length === 2) {
@@ -257,12 +254,11 @@ const HTML_PAGE = `<!DOCTYPE html>
 
   container.addEventListener('touchmove', (e) => {
     if (e.touches.length === 2 && initialDistance > 0) {
-      e.preventDefault(); // جلوگیری از اسکرول صفحه
+      e.preventDefault();
       const currentDistance = Math.hypot(
         e.touches[0].pageX - e.touches[1].pageX,
         e.touches[0].pageY - e.touches[1].pageY
       );
-      
       const zoomFactor = currentDistance / initialDistance;
       scale = Math.min(Math.max(0.5, scale * zoomFactor), 5);
       updateTransform();
@@ -270,26 +266,23 @@ const HTML_PAGE = `<!DOCTYPE html>
     }
   }, { passive: false });
 
-  container.addEventListener('touchend', (e) => {
-    initialDistance = 0;
-  });
+  container.addEventListener('touchend', () => { initialDistance = 0; });
 
-  // کشیدن بوم (Pan)
+  // پن کردن (فقط وقتی روی فضای خالی کلیک شده)
   container.addEventListener('mousedown', (e) => {
-    // فقط اگر روی بوم کلیک نکرده باشیم (برای جلوگیری از تداخل با انتخاب پیکسل)
-    if (e.target === container || e.target === canvas) {
-      // برای اینکه در حین کشیدن، کلیک روی پیکسل ثبت نشه، فقط با کلیک راست پن میکنیم
-      if (e.button === 2 || e.shiftKey) {
-        isDragging = true;
-        startX = e.clientX - panX;
-        startY = e.clientY - panY;
-        container.style.cursor = 'grabbing';
-      }
+    // فقط کلیک روی کانتینر (فضای خالی) پن رو فعال میکنه
+    if (e.target === container) {
+      isDragging = true;
+      dragMoved = false;
+      startX = e.clientX - panX;
+      startY = e.clientY - panY;
+      container.style.cursor = 'grabbing';
     }
   });
 
   window.addEventListener('mousemove', (e) => {
     if (isDragging) {
+      dragMoved = true;
       panX = e.clientX - startX;
       panY = e.clientY - startY;
       updateTransform();
@@ -301,12 +294,35 @@ const HTML_PAGE = `<!DOCTYPE html>
     container.style.cursor = 'grab';
   });
 
-  // جلوگیری از منوی کلیک راست
+  // پشتیبانی از پن در موبایل (یک انگشت روی فضای خالی)
+  container.addEventListener('touchstart', (e) => {
+    if (e.touches.length === 1 && e.target === container) {
+      isDragging = true;
+      dragMoved = false;
+      startX = e.touches[0].clientX - panX;
+      startY = e.touches[0].clientY - panY;
+    }
+  }, { passive: true });
+
+  container.addEventListener('touchmove', (e) => {
+    if (isDragging && e.touches.length === 1 && e.target === container) {
+      e.preventDefault();
+      dragMoved = true;
+      panX = e.touches[0].clientX - startX;
+      panY = e.touches[0].clientY - startY;
+      updateTransform();
+    }
+  }, { passive: false });
+
+  container.addEventListener('touchend', () => {
+    isDragging = false;
+  });
+
   container.addEventListener('contextmenu', e => e.preventDefault());
   
   // --- پایان سیستم زوم و پن ---
 
-  // ساخت پالت
+  // پالت
   const colors = [
     '#3b82f6', '#8b5cf6', '#a78bfa', '#ec4899', '#f43f5e', '#ef4444', 
     '#f97316', '#f59e0b', '#eab308', '#84cc16', '#22c55e', '#10b981',
@@ -355,12 +371,13 @@ const HTML_PAGE = `<!DOCTYPE html>
   // رسم بوم
   function renderCanvas() {
     ctx.clearRect(0, 0, SIZE, SIZE);
-    ctx.fillStyle = '#0d0d12';
+    
+    // پس‌زمینه سفید
+    ctx.fillStyle = '#ffffff';
     ctx.fillRect(0, 0, SIZE, SIZE);
 
-    // گرید ملایم
-    let gridOpacity = Math.min(0.3, Math.max(0.05, scale * 0.1));
-    ctx.strokeStyle = 'rgba(139, 92, 246, ' + gridOpacity + ')';
+    // گرید پررنگ‌تر تا پیکسل‌های سفید دیده بشن
+    ctx.strokeStyle = 'rgba(0,0,0,0.15)'; 
     ctx.lineWidth = 0.1;
     for (let i = 0; i <= SIZE; i++) {
       ctx.beginPath(); ctx.moveTo(i, 0); ctx.lineTo(i, SIZE); ctx.stroke();
@@ -368,7 +385,7 @@ const HTML_PAGE = `<!DOCTYPE html>
     }
 
     for (let i = 0; i < pixels.length; i++) {
-      if (pixels[i] !== '#0d0d12') {
+      if (pixels[i] !== '#ffffff') {
         const x = i % SIZE, y = Math.floor(i / SIZE);
         ctx.fillStyle = pixels[i];
         ctx.fillRect(x, y, 1, 1);
@@ -386,24 +403,22 @@ const HTML_PAGE = `<!DOCTYPE html>
     ctx.lineWidth = 0.2;
     const offset = 0.15;
     
-    // نشانگر هدف
     ctx.beginPath(); ctx.moveTo(x + offset, y + offset + 0.2); ctx.lineTo(x + offset, y + offset); ctx.lineTo(x + offset + 0.2, y + offset); ctx.stroke();
     ctx.beginPath(); ctx.moveTo(x + 1 - offset - 0.2, y + offset); ctx.lineTo(x + 1 - offset, y + offset); ctx.lineTo(x + 1 - offset, y + offset + 0.2); ctx.stroke();
     ctx.beginPath(); ctx.moveTo(x + offset, y + 1 - offset - 0.2); ctx.lineTo(x + offset, y + 1 - offset); ctx.lineTo(x + offset + 0.2, y + 1 - offset); ctx.stroke();
     ctx.beginPath(); ctx.moveTo(x + 1 - offset - 0.2, y + 1 - offset); ctx.lineTo(x + 1 - offset, y + 1 - offset); ctx.lineTo(x + 1 - offset, y + 1 - offset - 0.2); ctx.stroke();
   }
 
-  // محاسبه دقیق مختصات کلیک روی بوم با توجه به زوم و جابجایی
+  // مختصات کلیک
   function handleCanvasInteraction(e) {
     e.preventDefault();
-    if (isDragging) return; // اگر در حال کشیدن بودیم، پیکسل انتخاب نشود
+    if (isDragging || dragMoved) return;
 
     const rect = canvas.getBoundingClientRect();
-    
     const clientX = e.touches ? e.touches[0].clientX : e.clientX;
     const clientY = e.touches ? e.touches[0].clientY : e.clientY;
 
-    // محاسبه دقیق با در نظر گرفتن اندازه واقعی بوم روی صفحه
+    // محاسبه دقیق پیکسل با در نظر گرفتن عرض/ارتفاع و زوم
     const x = Math.floor(((clientX - rect.left) / rect.width) * SIZE);
     const y = Math.floor(((clientY - rect.top) / rect.height) * SIZE);
     
@@ -460,9 +475,9 @@ const HTML_PAGE = `<!DOCTYPE html>
         ctx.fillStyle = data.color;
         ctx.fillRect(x, y, 1, 1);
         
-        if (data.color === '#0d0d12') {
-          let gridOpacity = Math.min(0.3, Math.max(0.05, scale * 0.1));
-          ctx.strokeStyle = 'rgba(139, 92, 246, ' + gridOpacity + ')';
+        // اگر پیکسل سفید شد، گرید را دوباره بکش
+        if (data.color === '#ffffff') {
+          ctx.strokeStyle = 'rgba(0,0,0,0.15)';
           ctx.lineWidth = 0.1;
           ctx.strokeRect(x, y, 1, 1);
         }
@@ -488,7 +503,7 @@ const HTML_PAGE = `<!DOCTYPE html>
 </html>`;
 
 // ============================================
-// Worker اصلی و Durable Object (بدون تغییر)
+// Worker اصلی و Durable Object
 // ============================================
 export default {
   async fetch(request, env) {
@@ -514,7 +529,8 @@ export class PixelRoom {
   constructor(state, env) {
     this.state = state;
     this.env = env;
-    this.pixels = new Array(96 * 96).fill('#0d0d12');
+    // آرایه با پس‌زمینه سفید
+    this.pixels = new Array(96 * 96).fill('#ffffff');
 
     this.state.blockConcurrencyWhile(async () => {
       const stored = await this.state.storage.get('pixels');
@@ -547,7 +563,7 @@ export class PixelRoom {
       this.broadcast(JSON.stringify({ type: 'update', index, color }));
     } 
     else if (data.type === 'clear') {
-      this.pixels.fill('#0d0d12');
+      this.pixels.fill('#ffffff');
       this.state.storage.put('pixels', this.pixels);
       this.broadcast(JSON.stringify({ type: 'init', pixels: this.pixels }));
     }
