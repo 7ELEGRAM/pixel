@@ -1,5 +1,5 @@
 // ============================================
-// بازی نقاشی پیکسلی مشترک - نسخه نهایی (اصلاح باگ‌ها)
+// بازی نقاشی پیکسلی مشترک - نسخه نهایی (اصلاح گرید و کلیک)
 // ============================================
 
 const HTML_PAGE = `<!DOCTYPE html>
@@ -74,7 +74,7 @@ const HTML_PAGE = `<!DOCTYPE html>
   #canvas-container {
     flex: 1; position: relative; overflow: hidden;
     background: #050505; cursor: grab;
-    touch-action: none; /* جلوگیری از اسکرول صفحه در موبایل */
+    touch-action: none;
   }
   #canvas-container:active { cursor: grabbing; }
   
@@ -170,7 +170,7 @@ const HTML_PAGE = `<!DOCTYPE html>
 
   <div id="canvas-container">
     <canvas id="pixelCanvas" width="96" height="96"></canvas>
-    <div id="hint">با کلیک بیرون بوم، می‌توانید بوم را جابجا کنید. برای زوم از اسکرول استفاده کنید.</div>
+    <div id="hint">برای جابجایی، روی فضای خالی بکشید. برای زوم از اسکرول استفاده کنید.</div>
   </div>
 
   <div id="toolbar">
@@ -212,18 +212,15 @@ const HTML_PAGE = `<!DOCTYPE html>
   let selectedColor = '#ff0000';
   let currentTool = 'select';
   let ws = null;
-  
-  // پس‌زمینه سفید برای پیکسل‌ها
   let pixels = new Array(SIZE * SIZE).fill('#ffffff'); 
   let selectedPixelIndex = -1;
 
-  // --- سیستم زوم و پن ---
+  // سیستم زوم و پن
   let scale = 1;
-  const BASE_SIZE = 600; 
+  const BASE_SIZE = 700; // سایز پایه بوم (بزرگتر شد)
   let panX = 0, panY = 0;
   let isDragging = false;
   let startX, startY;
-  let dragMoved = false;
 
   canvas.style.width = BASE_SIZE + 'px';
   canvas.style.height = BASE_SIZE + 'px';
@@ -241,7 +238,7 @@ const HTML_PAGE = `<!DOCTYPE html>
     updateTransform();
   }, { passive: false });
 
-  // زوم با دو انگشت (موبایل)
+  // زوم دو انگشتی موبایل
   let initialDistance = 0;
   container.addEventListener('touchstart', (e) => {
     if (e.touches.length === 2) {
@@ -268,12 +265,10 @@ const HTML_PAGE = `<!DOCTYPE html>
 
   container.addEventListener('touchend', () => { initialDistance = 0; });
 
-  // پن کردن (فقط وقتی روی فضای خالی کلیک شده)
+  // پن کردن (فقط روی فضای خالی)
   container.addEventListener('mousedown', (e) => {
-    // فقط کلیک روی کانتینر (فضای خالی) پن رو فعال میکنه
     if (e.target === container) {
       isDragging = true;
-      dragMoved = false;
       startX = e.clientX - panX;
       startY = e.clientY - panY;
       container.style.cursor = 'grabbing';
@@ -282,7 +277,6 @@ const HTML_PAGE = `<!DOCTYPE html>
 
   window.addEventListener('mousemove', (e) => {
     if (isDragging) {
-      dragMoved = true;
       panX = e.clientX - startX;
       panY = e.clientY - startY;
       updateTransform();
@@ -294,11 +288,10 @@ const HTML_PAGE = `<!DOCTYPE html>
     container.style.cursor = 'grab';
   });
 
-  // پشتیبانی از پن در موبایل (یک انگشت روی فضای خالی)
+  // پن در موبایل
   container.addEventListener('touchstart', (e) => {
     if (e.touches.length === 1 && e.target === container) {
       isDragging = true;
-      dragMoved = false;
       startX = e.touches[0].clientX - panX;
       startY = e.touches[0].clientY - panY;
     }
@@ -307,20 +300,14 @@ const HTML_PAGE = `<!DOCTYPE html>
   container.addEventListener('touchmove', (e) => {
     if (isDragging && e.touches.length === 1 && e.target === container) {
       e.preventDefault();
-      dragMoved = true;
       panX = e.touches[0].clientX - startX;
       panY = e.touches[0].clientY - startY;
       updateTransform();
     }
   }, { passive: false });
 
-  container.addEventListener('touchend', () => {
-    isDragging = false;
-  });
-
+  container.addEventListener('touchend', () => { isDragging = false; });
   container.addEventListener('contextmenu', e => e.preventDefault());
-  
-  // --- پایان سیستم زوم و پن ---
 
   // پالت
   const colors = [
@@ -372,18 +359,11 @@ const HTML_PAGE = `<!DOCTYPE html>
   function renderCanvas() {
     ctx.clearRect(0, 0, SIZE, SIZE);
     
-    // پس‌زمینه سفید
+    // ۱. پس‌زمینه سفید
     ctx.fillStyle = '#ffffff';
     ctx.fillRect(0, 0, SIZE, SIZE);
 
-    // گرید پررنگ‌تر تا پیکسل‌های سفید دیده بشن
-    ctx.strokeStyle = 'rgba(0,0,0,0.15)'; 
-    ctx.lineWidth = 0.1;
-    for (let i = 0; i <= SIZE; i++) {
-      ctx.beginPath(); ctx.moveTo(i, 0); ctx.lineTo(i, SIZE); ctx.stroke();
-      ctx.beginPath(); ctx.moveTo(0, i); ctx.lineTo(SIZE, i); ctx.stroke();
-    }
-
+    // ۲. رسم پیکسل‌های رنگی
     for (let i = 0; i < pixels.length; i++) {
       if (pixels[i] !== '#ffffff') {
         const x = i % SIZE, y = Math.floor(i / SIZE);
@@ -391,6 +371,15 @@ const HTML_PAGE = `<!DOCTYPE html>
         ctx.fillRect(x, y, 1, 1);
       }
     }
+
+    // ۳. گرید روی همه پیکسل‌ها (دقیقاً مشابه عکس)
+    ctx.strokeStyle = 'rgba(0, 0, 0, 0.1)'; // خطوط طوسی ملایم
+    ctx.lineWidth = 0.05; // ضخامت بسیار کم
+    for (let i = 0; i <= SIZE; i++) {
+      ctx.beginPath(); ctx.moveTo(i, 0); ctx.lineTo(i, SIZE); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(0, i); ctx.lineTo(SIZE, i); ctx.stroke();
+    }
+
     drawSelectionHighlight();
   }
 
@@ -409,16 +398,16 @@ const HTML_PAGE = `<!DOCTYPE html>
     ctx.beginPath(); ctx.moveTo(x + 1 - offset - 0.2, y + 1 - offset); ctx.lineTo(x + 1 - offset, y + 1 - offset); ctx.lineTo(x + 1 - offset, y + 1 - offset - 0.2); ctx.stroke();
   }
 
-  // مختصات کلیک
+  // **اصلاح نهایی مختصات کلیک**
   function handleCanvasInteraction(e) {
     e.preventDefault();
-    if (isDragging || dragMoved) return;
+    if (isDragging) return;
 
     const rect = canvas.getBoundingClientRect();
     const clientX = e.touches ? e.touches[0].clientX : e.clientX;
     const clientY = e.touches ? e.touches[0].clientY : e.clientY;
 
-    // محاسبه دقیق پیکسل با در نظر گرفتن عرض/ارتفاع و زوم
+    // محاسبه دقیق نسبت به عرض و ارتفاع فعلی بوم روی صفحه (حتی با زوم)
     const x = Math.floor(((clientX - rect.left) / rect.width) * SIZE);
     const y = Math.floor(((clientY - rect.top) / rect.height) * SIZE);
     
@@ -475,12 +464,10 @@ const HTML_PAGE = `<!DOCTYPE html>
         ctx.fillStyle = data.color;
         ctx.fillRect(x, y, 1, 1);
         
-        // اگر پیکسل سفید شد، گرید را دوباره بکش
-        if (data.color === '#ffffff') {
-          ctx.strokeStyle = 'rgba(0,0,0,0.15)';
-          ctx.lineWidth = 0.1;
-          ctx.strokeRect(x, y, 1, 1);
-        }
+        // خطوط گرید را دوباره بکش تا پیکسل جدید از بقیه جدا شود
+        ctx.strokeStyle = 'rgba(0, 0, 0, 0.1)';
+        ctx.lineWidth = 0.05;
+        ctx.strokeRect(x, y, 1, 1);
         
         if (selectedPixelIndex >= 0) drawSelectionHighlight();
       } 
@@ -529,7 +516,6 @@ export class PixelRoom {
   constructor(state, env) {
     this.state = state;
     this.env = env;
-    // آرایه با پس‌زمینه سفید
     this.pixels = new Array(96 * 96).fill('#ffffff');
 
     this.state.blockConcurrencyWhile(async () => {
