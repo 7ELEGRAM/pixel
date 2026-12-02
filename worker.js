@@ -1,5 +1,5 @@
 // ============================================
-// بازی نقاشی پیکسلی مشترک - نسخه نهایی
+// بازی نقاشی پیکسلی مشترک - نسخه ۲ (تک‌پیکسلی و مدرن)
 // ============================================
 
 const HTML_PAGE = `<!DOCTYPE html>
@@ -7,82 +7,143 @@ const HTML_PAGE = `<!DOCTYPE html>
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>بوم نقاشی پیکسلی مشترک</title>
+<title>Pixel Canvas | بوم نقاشی مشترک</title>
+<link href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@400;700&display=swap" rel="stylesheet">
 <style>
+  :root {
+    --bg-color: #0f172a;
+    --panel-bg: #1e293b;
+    --border-color: #334155;
+    --text-main: #f8fafc;
+    --text-muted: #94a3b8;
+    --primary: #8b5cf6;
+    --primary-hover: #7c3aed;
+    --accent: #10b981;
+  }
   * { box-sizing: border-box; }
   body {
-    margin: 0; padding: 20px; font-family: Tahoma, sans-serif;
-    background: #1a1a2e; color: #eee;
+    margin: 0; padding: 20px; font-family: 'Vazirmatn', Tahoma, sans-serif;
+    background: linear-gradient(135deg, var(--bg-color), #020617);
+    color: var(--text-main);
     display: flex; flex-direction: column; align-items: center;
     min-height: 100vh; user-select: none;
   }
-  h1 { margin: 0 0 15px; font-size: 22px; text-shadow: 0 0 10px #7c3aed; }
-  #toolbar {
-    display: flex; gap: 10px; margin-bottom: 12px;
-    flex-wrap: wrap; justify-content: center; align-items: center;
+  h1 { 
+    margin: 0 0 20px; font-size: 24px; font-weight: 700;
+    background: linear-gradient(to right, #a78bfa, #38bdf8);
+    -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+    display: flex; align-items: center; gap: 10px;
   }
-  .tool-btn {
-    background: #2a2a4a; color: #fff; border: 2px solid #4a4a7a;
-    padding: 8px 14px; border-radius: 8px; cursor: pointer;
-    font-family: inherit; font-size: 13px; transition: all 0.15s;
-  }
-  .tool-btn:hover { background: #3a3a6a; border-color: #7c3aed; }
-  .tool-btn.active {
-    background: #7c3aed; border-color: #a78bfa;
-    box-shadow: 0 0 12px rgba(124,58,237,0.7);
-  }
-  #canvas-wrap {
-    position: relative; background: #fff; padding: 6px;
-    border-radius: 10px; box-shadow: 0 0 30px rgba(124,58,237,0.4);
-  }
-  canvas {
-    display: block; cursor: crosshair; image-rendering: pixelated;
-    width: 384px; height: 384px; border-radius: 4px;
-    touch-action: none;
-  }
-  #palette {
-    display: flex; gap: 8px; flex-wrap: wrap; justify-content: center;
-    max-width: 420px; padding: 12px; background: #16213e;
-    border-radius: 10px; margin-top: 14px;
-  }
-  .swatch {
-    width: 34px; height: 34px; border-radius: 50%; cursor: pointer;
-    border: 3px solid transparent; transition: transform 0.1s, border-color 0.1s;
-  }
-  .swatch:hover { transform: scale(1.12); }
-  .swatch.selected {
-    border-color: #fff; transform: scale(1.18);
-    box-shadow: 0 0 12px rgba(255,255,255,0.9);
-  }
-  #status {
-    margin-top: 12px; font-size: 13px; color: #888;
-    transition: color 0.3s;
+  #top-bar {
+    display: flex; justify-content: space-between; align-items: center;
+    width: 100%; max-width: 450px; margin-bottom: 15px;
   }
   #online-badge {
-    display: inline-block; background: #22c55e; color: #fff;
-    padding: 3px 10px; border-radius: 12px; font-size: 12px;
-    margin-right: 8px;
+    background: rgba(16, 185, 129, 0.2); color: var(--accent);
+    padding: 6px 12px; border-radius: 20px; font-size: 13px; font-weight: bold;
+    border: 1px solid rgba(16, 185, 129, 0.3);
+    display: flex; align-items: center; gap: 6px;
   }
-  @keyframes pixelPulse {
-    0% { transform: scale(1); opacity: 1; }
-    100% { transform: scale(2.5); opacity: 0; }
+  #status { font-size: 13px; color: var(--text-muted); }
+  
+  #canvas-container {
+    position: relative; background: #fff; padding: 8px;
+    border-radius: 12px; box-shadow: 0 10px 30px rgba(0,0,0,0.5);
+    margin-bottom: 20px;
+  }
+  canvas {
+    display: block; image-rendering: pixelated;
+    width: 400px; height: 400px; border-radius: 4px;
+    cursor: pointer; touch-action: none;
+  }
+
+  /* انیمیشن سبک برای پیکسل */
+  .pixel-pop {
+    animation: pop 0.3s ease-out;
+  }
+  @keyframes pop {
+    0% { transform: scale(0.95); box-shadow: 0 0 0px rgba(255,255,255,0); }
+    50% { transform: scale(1.02); box-shadow: 0 0 20px rgba(139, 92, 246, 0.8); }
+    100% { transform: scale(1); box-shadow: 0 10px 30px rgba(0,0,0,0.5); }
+  }
+
+  #controls {
+    display: flex; flex-direction: column; gap: 15px;
+    background: var(--panel-bg); padding: 20px; border-radius: 16px;
+    border: 1px solid var(--border-color); box-shadow: 0 8px 24px rgba(0,0,0,0.4);
+    width: 100%; max-width: 450px;
+  }
+  
+  #tools-row { display: flex; gap: 10px; justify-content: center; }
+  .tool-btn {
+    background: #0f172a; color: var(--text-muted); border: 1px solid var(--border-color);
+    padding: 10px 15px; border-radius: 10px; cursor: pointer; font-family: inherit;
+    font-size: 14px; font-weight: bold; transition: all 0.2s; flex: 1;
+    display: flex; align-items: center; justify-content: center; gap: 8px;
+  }
+  .tool-btn:hover { background: #1e293b; color: var(--text-main); }
+  .tool-btn.active {
+    background: var(--primary); color: #fff; border-color: var(--primary);
+    box-shadow: 0 0 15px rgba(139, 92, 246, 0.4);
+  }
+
+  #palette {
+    display: flex; gap: 8px; flex-wrap: wrap; justify-content: center;
+  }
+  .swatch {
+    width: 32px; height: 32px; border-radius: 8px; cursor: pointer;
+    border: 2px solid transparent; transition: transform 0.15s, border-color 0.15s;
+    box-shadow: inset 0 0 0 1px rgba(255,255,255,0.1);
+  }
+  .swatch:hover { transform: translateY(-2px); }
+  .swatch.selected {
+    border-color: #fff; transform: scale(1.15);
+    box-shadow: 0 0 10px rgba(255,255,255,0.5);
+  }
+
+  #action-row { display: flex; gap: 10px; margin-top: 5px; }
+  .action-btn {
+    padding: 14px; border-radius: 10px; border: none; cursor: pointer;
+    font-family: inherit; font-weight: bold; font-size: 15px; flex: 1;
+    transition: all 0.2s; display: flex; align-items: center; justify-content: center; gap: 8px;
+  }
+  .btn-paint { background: var(--primary); color: #fff; }
+  .btn-paint:hover { background: var(--primary-hover); transform: translateY(-1px); }
+  .btn-paint:disabled { background: #475569; color: #94a3b8; cursor: not-allowed; transform: none; }
+  .btn-clear { background: #ef4444; color: #fff; flex: 0.4; }
+  .btn-clear:hover { background: #dc2626; }
+
+  @media (max-width: 500px) {
+    canvas { width: 320px; height: 320px; }
+    #controls { padding: 15px; }
   }
 </style>
 </head>
 <body>
-  <h1>🎨 بوم نقاشی پیکسلی مشترک</h1>
-  <div id="toolbar">
-    <button class="tool-btn active" data-tool="paint">✏️ قلم</button>
-    <button class="tool-btn" data-tool="picker">💧 قطره‌چکان</button>
-    <button class="tool-btn" data-tool="rainbow">🌈 رنگین‌کمان</button>
-    <button class="tool-btn" id="btn-clear">🗑️ پاک‌کردن</button>
+
+  <h1>🎨 بوم نقاشی پیکسلی</h1>
+
+  <div id="top-bar">
+    <div id="status">در حال اتصال...</div>
+    <div id="online-badge">👥 <span id="online-count">0</span> آنلاین</div>
   </div>
-  <div id="canvas-wrap">
+
+  <div id="canvas-container">
     <canvas id="pixelCanvas" width="32" height="32"></canvas>
   </div>
-  <div id="palette"></div>
-  <div id="status">
-    <span id="online-badge">👥 0</span>در حال اتصال...
+
+  <div id="controls">
+    <div id="tools-row">
+      <button class="tool-btn active" data-tool="select">🎯 انتخاب</button>
+      <button class="tool-btn" data-tool="picker">💧 قطره‌چکان</button>
+    </div>
+
+    <div id="palette"></div>
+
+    <div id="action-row">
+      <button class="action-btn btn-clear" id="btn-clear" title="پاک کردن کل بوم">🗑️</button>
+      <button class="action-btn btn-paint" id="btn-paint" disabled>🎨 رنگ کردن پیکسل</button>
+    </div>
   </div>
 
 <script>
@@ -91,14 +152,18 @@ const HTML_PAGE = `<!DOCTYPE html>
   const canvas = document.getElementById('pixelCanvas');
   const ctx = canvas.getContext('2d');
   const statusDiv = document.getElementById('status');
-  const onlineBadge = document.getElementById('online-badge');
+  const onlineCount = document.getElementById('online-count');
   const paletteDiv = document.getElementById('palette');
+  const btnPaint = document.getElementById('btn-paint');
+  const canvasContainer = document.getElementById('canvas-container');
 
   let selectedColor = '#FF0000';
-  let currentTool = 'paint';
+  let currentTool = 'select';
   let ws = null;
   let pixels = new Array(SIZE * SIZE).fill('#FFFFFF');
-  let isDrawing = false;
+  
+  // مختصات پیکسل انتخاب شده
+  let selectedPixelIndex = -1;
 
   const colors = [
     '#FF0000','#FF7F00','#FFFF00','#00FF00','#00FFFF','#0000FF',
@@ -106,42 +171,35 @@ const HTML_PAGE = `<!DOCTYPE html>
     '#FFC0CB','#A52A2A','#00CED1','#FFD700'
   ];
 
-  // ساخت پالت رنگ
+  // ۱. ساخت پالت رنگ
   colors.forEach(color => {
     const s = document.createElement('div');
     s.className = 'swatch';
     s.style.background = color;
     s.dataset.color = color;
     if (color === selectedColor) s.classList.add('selected');
+    
     s.addEventListener('click', () => {
       document.querySelectorAll('.swatch').forEach(x => x.classList.remove('selected'));
       s.classList.add('selected');
       selectedColor = color;
-      if (currentTool === 'rainbow') setTool('paint');
+      updatePaintButton();
     });
+    
     paletteDiv.appendChild(s);
   });
 
-  // تغییر ابزار
-  function setTool(tool) {
-    currentTool = tool;
-    document.querySelectorAll('.tool-btn[data-tool]').forEach(b => {
-      b.classList.toggle('active', b.dataset.tool === tool);
+  // ۲. مدیریت ابزارها
+  document.querySelectorAll('.tool-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      currentTool = btn.dataset.tool;
+      document.querySelectorAll('.tool-btn').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      canvas.style.cursor = currentTool === 'picker' ? 'crosshair' : 'pointer';
     });
-    canvas.style.cursor = tool === 'picker' ? 'copy' : 'crosshair';
-  }
-  document.querySelectorAll('.tool-btn[data-tool]').forEach(b => {
-    b.addEventListener('click', () => setTool(b.dataset.tool));
   });
 
-  // پاک کردن بوم
-  document.getElementById('btn-clear').addEventListener('click', () => {
-    if (!confirm('مطمئنی می‌خوای کل بوم رو پاک کنی؟')) return;
-    if (!ws || ws.readyState !== WebSocket.OPEN) return;
-    ws.send(JSON.stringify({ type: 'clear' }));
-  });
-
-  // رسم بوم
+  // ۳. رسم کل بوم
   function renderCanvas() {
     ctx.clearRect(0, 0, SIZE, SIZE);
     for (let i = 0; i < pixels.length; i++) {
@@ -149,102 +207,125 @@ const HTML_PAGE = `<!DOCTYPE html>
       ctx.fillStyle = pixels[i];
       ctx.fillRect(x, y, 1, 1);
     }
+    drawSelectionHighlight();
   }
 
-  // آپدیت یک پیکسل
-  function updatePixel(index, color) {
-    const x = index % SIZE, y = Math.floor(index / SIZE);
-    ctx.fillStyle = color;
-    ctx.fillRect(x, y, 1, 1);
-    pixels[index] = color;
-    spawnPixelEffect(x, y, color);
+  // ۴. کشیدن کادر دور پیکسل انتخاب شده
+  function drawSelectionHighlight() {
+    if (selectedPixelIndex < 0) return;
+    const x = selectedPixelIndex % SIZE;
+    const y = Math.floor(selectedPixelIndex / SIZE);
+    
+    ctx.lineWidth = 1;
+    ctx.strokeStyle = '#000'; // خط بیرونی مشکی
+    ctx.strokeRect(x - 0.5, y - 0.5, 2, 2);
+    ctx.strokeStyle = '#fff'; // خط داخلی سفید
+    ctx.strokeRect(x + 0.5, y + 0.5, 1, 1);
   }
 
-  // افکت پالس
-  function spawnPixelEffect(x, y, color) {
-    const el = document.createElement('div');
-    const rect = canvas.getBoundingClientRect();
-    const px = rect.left + (x + 0.5) * (rect.width / SIZE);
-    const py = rect.top + (y + 0.5) * (rect.height / SIZE);
-    el.style.cssText = 'position:fixed;left:'+px+'px;top:'+py+'px;width:10px;height:10px;border-radius:50%;background:'+color+';pointer-events:none;transform:translate(-50%,-50%);animation:pixelPulse 0.5s ease-out forwards;z-index:999;';
-    document.body.appendChild(el);
-    setTimeout(() => el.remove(), 500);
+  // ۵. بررسی فعال بودن دکمه رنگ
+  function updatePaintButton() {
+    if (selectedPixelIndex >= 0) {
+      btnPaint.disabled = false;
+    } else {
+      btnPaint.disabled = true;
+    }
   }
 
-  // رنگین‌کمان
-  let rainbowHue = 0;
-  function getRainbowColor() {
-    rainbowHue = (rainbowHue + 15) % 360;
-    return 'hsl(' + rainbowHue + ',100%,50%)';
-  }
-
-  function getIndexFromEvent(e) {
+  // ۶. رویداد کلیک روی بوم
+  function handleCanvasClick(e) {
     const rect = canvas.getBoundingClientRect();
     const scaleX = canvas.width / rect.width;
     const scaleY = canvas.height / rect.height;
+    
     const x = Math.floor((e.clientX - rect.left) * scaleX);
     const y = Math.floor((e.clientY - rect.top) * scaleY);
-    if (x < 0 || x >= SIZE || y < 0 || y >= SIZE) return -1;
-    return y * SIZE + x;
-  }
+    
+    if (x < 0 || x >= SIZE || y < 0 || y >= SIZE) return;
+    const index = y * SIZE + x;
 
-  function handlePaint(e) {
-    if (!ws || ws.readyState !== WebSocket.OPEN) return;
-    const index = getIndexFromEvent(e);
-    if (index < 0) return;
     if (currentTool === 'picker') {
-      const c = pixels[index];
+      // برداشتن رنگ
+      selectedColor = pixels[index];
       document.querySelectorAll('.swatch').forEach(s => {
-        s.classList.toggle('selected', s.dataset.color.toLowerCase() === c.toLowerCase());
+        s.classList.toggle('selected', s.dataset.color.toLowerCase() === selectedColor.toLowerCase());
       });
-      selectedColor = c;
-      setTool('paint');
+      updatePaintButton();
       return;
     }
-    let color = selectedColor;
-    if (currentTool === 'rainbow') color = getRainbowColor();
-    ws.send(JSON.stringify({ type: 'paint', index, color }));
+
+    if (currentTool === 'select') {
+      // انتخاب پیکسل
+      selectedPixelIndex = index;
+      renderCanvas(); // برای آپدیت کادر دور پیکسل
+      updatePaintButton();
+    }
   }
 
-  // رویدادهای ماوس
-  canvas.addEventListener('mousedown', e => { isDrawing = true; handlePaint(e); });
-  canvas.addEventListener('mousemove', e => { if (isDrawing && currentTool !== 'picker') handlePaint(e); });
-  window.addEventListener('mouseup', () => { isDrawing = false; });
+  canvas.addEventListener('click', handleCanvasClick);
 
-  // رویدادهای لمسی
-  canvas.addEventListener('touchstart', e => {
-    e.preventDefault(); isDrawing = true;
-    if (e.touches[0]) handlePaint(e.touches[0]);
-  }, { passive: false });
-  canvas.addEventListener('touchmove', e => {
-    e.preventDefault();
-    if (isDrawing && e.touches[0]) handlePaint(e.touches[0]);
-  }, { passive: false });
-  window.addEventListener('touchend', () => { isDrawing = false; });
+  // ۷. دکمه رنگ کردن
+  btnPaint.addEventListener('click', () => {
+    if (selectedPixelIndex < 0 || !ws || ws.readyState !== WebSocket.OPEN) return;
+    
+    // ارسال به سرور
+    ws.send(JSON.stringify({ type: 'paint', index: selectedPixelIndex, color: selectedColor }));
+    
+    // انیمیشن سبک
+    canvasContainer.classList.remove('pixel-pop');
+    void canvasContainer.offsetWidth; // ترفند ریست انیمیشن
+    canvasContainer.classList.add('pixel-pop');
+  });
 
-  // اتصال WebSocket
+  // ۸. دکمه پاک کردن
+  document.getElementById('btn-clear').addEventListener('click', () => {
+    if (!confirm('مطمئنی می‌خوای کل بوم رو پاک کنی؟')) return;
+    if (!ws || ws.readyState !== WebSocket.OPEN) return;
+    ws.send(JSON.stringify({ type: 'clear' }));
+    selectedPixelIndex = -1;
+    updatePaintButton();
+  });
+
+  // ۹. اتصال WebSocket
   function connectWS() {
     const proto = location.protocol === 'https:' ? 'wss:' : 'ws:';
     ws = new WebSocket(proto + '//' + location.host + '/ws');
 
     ws.onopen = () => {
-      statusDiv.innerHTML = '<span id="online-badge">👥 ...</span>متصل شد!';
+      statusDiv.textContent = 'متصل شد ✅';
+      statusDiv.style.color = '#10b981';
     };
+
     ws.onmessage = ev => {
       const data = JSON.parse(ev.data);
+      
       if (data.type === 'init') {
         pixels = data.pixels;
         renderCanvas();
-      } else if (data.type === 'update') {
-        updatePixel(data.index, data.color);
-      } else if (data.type === 'count') {
-        onlineBadge.textContent = '👥 ' + data.count;
+      } 
+      else if (data.type === 'update') {
+        pixels[data.index] = data.color;
+        
+        // رسم فقط همون پیکسل برای بهینه بودن
+        const x = data.index % SIZE;
+        const y = Math.floor(data.index / SIZE);
+        ctx.fillStyle = data.color;
+        ctx.fillRect(x, y, 1, 1);
+        
+        // اگه پیکسل انتخاب شده بود، دوباره کادر بکش
+        if (selectedPixelIndex >= 0) drawSelectionHighlight();
+      } 
+      else if (data.type === 'count') {
+        onlineCount.textContent = data.count;
       }
     };
+
     ws.onclose = () => {
-      statusDiv.innerHTML = '<span id="online-badge">👥 0</span>اتصال قطع شد، تلاش مجدد...';
-      setTimeout(connectWS, 1500);
+      statusDiv.textContent = 'اتصال قطع شد. تلاش مجدد...';
+      statusDiv.style.color = '#ef4444';
+      setTimeout(connectWS, 2000);
     };
+    
     ws.onerror = () => ws.close();
   }
 
@@ -256,7 +337,7 @@ const HTML_PAGE = `<!DOCTYPE html>
 </html>`;
 
 // ============================================
-// Worker اصلی
+// Worker اصلی (بدون تغییر نسبت به قبل)
 // ============================================
 export default {
   async fetch(request, env) {
