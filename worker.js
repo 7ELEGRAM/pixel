@@ -1,5 +1,5 @@
 // ============================================
-// بازی نقاشی پیکسلی مشترک - نسخه نهایی (اصلاح گرید و کلیک)
+// بازی نقاشی پیکسلی مشترک - نسخه نهایی ۳۲x۳۲
 // ============================================
 
 const HTML_PAGE = `<!DOCTYPE html>
@@ -32,7 +32,6 @@ const HTML_PAGE = `<!DOCTYPE html>
     display: flex; flex-direction: column;
   }
 
-  /* هدر */
   header {
     display: flex; justify-content: space-between; align-items: center;
     padding: 10px 25px; background: rgba(0, 0, 0, 0.6);
@@ -53,8 +52,7 @@ const HTML_PAGE = `<!DOCTYPE html>
     background: rgba(255, 255, 255, 0.05);
     padding: 5px 15px; border-radius: 20px;
     border: 1px solid rgba(255, 255, 255, 0.1);
-    direction: ltr;
-    display: flex; align-items: center; gap: 6px;
+    direction: ltr; display: flex; align-items: center; gap: 6px;
   }
   .developer-info span { color: var(--cyan); font-weight: bold; }
 
@@ -70,7 +68,6 @@ const HTML_PAGE = `<!DOCTYPE html>
   }
   @keyframes pulse { 0% { opacity: 1; } 50% { opacity: 0.5; } 100% { opacity: 1; } }
 
-  /* کانتینر بوم */
   #canvas-container {
     flex: 1; position: relative; overflow: hidden;
     background: #050505; cursor: grab;
@@ -82,14 +79,13 @@ const HTML_PAGE = `<!DOCTYPE html>
     position: absolute; top: 50%; left: 50%;
     transform-origin: center center;
     display: block; image-rendering: pixelated;
-    background: #ffffff; /* پس‌زمینه سفید */
+    background: #ffffff;
     border-radius: 4px;
     border: 1px solid #333;
     box-shadow: 0 0 50px rgba(0,0,0,0.9), 0 0 30px var(--primary-glow);
     cursor: crosshair;
   }
 
-  /* نوار ابزار */
   #toolbar {
     position: absolute; bottom: 20px; left: 50%; transform: translateX(-50%);
     background: var(--panel-bg); backdrop-filter: blur(16px);
@@ -169,7 +165,7 @@ const HTML_PAGE = `<!DOCTYPE html>
   </header>
 
   <div id="canvas-container">
-    <canvas id="pixelCanvas" width="96" height="96"></canvas>
+    <canvas id="pixelCanvas" width="32" height="32"></canvas>
     <div id="hint">برای جابجایی، روی فضای خالی بکشید. برای زوم از اسکرول استفاده کنید.</div>
   </div>
 
@@ -198,7 +194,7 @@ const HTML_PAGE = `<!DOCTYPE html>
 
 <script>
 (function() {
-  const SIZE = 96;
+  const SIZE = 32; // بوم به 32x32 برگشت
   const canvas = document.getElementById('pixelCanvas');
   const ctx = canvas.getContext('2d');
   const container = document.getElementById('canvas-container');
@@ -217,7 +213,7 @@ const HTML_PAGE = `<!DOCTYPE html>
 
   // سیستم زوم و پن
   let scale = 1;
-  const BASE_SIZE = 700; // سایز پایه بوم (بزرگتر شد)
+  const BASE_SIZE = 512; // سایز مناسب برای 32x32
   let panX = 0, panY = 0;
   let isDragging = false;
   let startX, startY;
@@ -234,7 +230,7 @@ const HTML_PAGE = `<!DOCTYPE html>
     e.preventDefault();
     const zoomIntensity = 0.1;
     const delta = e.deltaY > 0 ? -zoomIntensity : zoomIntensity;
-    scale = Math.min(Math.max(0.5, scale + delta), 5);
+    scale = Math.min(Math.max(0.5, scale + delta), 6);
     updateTransform();
   }, { passive: false });
 
@@ -257,7 +253,7 @@ const HTML_PAGE = `<!DOCTYPE html>
         e.touches[0].pageY - e.touches[1].pageY
       );
       const zoomFactor = currentDistance / initialDistance;
-      scale = Math.min(Math.max(0.5, scale * zoomFactor), 5);
+      scale = Math.min(Math.max(0.5, scale * zoomFactor), 6);
       updateTransform();
       initialDistance = currentDistance;
     }
@@ -265,7 +261,7 @@ const HTML_PAGE = `<!DOCTYPE html>
 
   container.addEventListener('touchend', () => { initialDistance = 0; });
 
-  // پن کردن (فقط روی فضای خالی)
+  // پن کردن
   container.addEventListener('mousedown', (e) => {
     if (e.target === container) {
       isDragging = true;
@@ -309,7 +305,7 @@ const HTML_PAGE = `<!DOCTYPE html>
   container.addEventListener('touchend', () => { isDragging = false; });
   container.addEventListener('contextmenu', e => e.preventDefault());
 
-  // پالت
+  // پالت رنگ
   const colors = [
     '#3b82f6', '#8b5cf6', '#a78bfa', '#ec4899', '#f43f5e', '#ef4444', 
     '#f97316', '#f59e0b', '#eab308', '#84cc16', '#22c55e', '#10b981',
@@ -359,11 +355,11 @@ const HTML_PAGE = `<!DOCTYPE html>
   function renderCanvas() {
     ctx.clearRect(0, 0, SIZE, SIZE);
     
-    // ۱. پس‌زمینه سفید
+    // پس‌زمینه سفید
     ctx.fillStyle = '#ffffff';
     ctx.fillRect(0, 0, SIZE, SIZE);
 
-    // ۲. رسم پیکسل‌های رنگی
+    // رسم پیکسل‌ها
     for (let i = 0; i < pixels.length; i++) {
       if (pixels[i] !== '#ffffff') {
         const x = i % SIZE, y = Math.floor(i / SIZE);
@@ -372,9 +368,9 @@ const HTML_PAGE = `<!DOCTYPE html>
       }
     }
 
-    // ۳. گرید روی همه پیکسل‌ها (دقیقاً مشابه عکس)
-    ctx.strokeStyle = 'rgba(0, 0, 0, 0.1)'; // خطوط طوسی ملایم
-    ctx.lineWidth = 0.05; // ضخامت بسیار کم
+    // گرید
+    ctx.strokeStyle = 'rgba(0, 0, 0, 0.15)'; 
+    ctx.lineWidth = 0.03;
     for (let i = 0; i <= SIZE; i++) {
       ctx.beginPath(); ctx.moveTo(i, 0); ctx.lineTo(i, SIZE); ctx.stroke();
       ctx.beginPath(); ctx.moveTo(0, i); ctx.lineTo(SIZE, i); ctx.stroke();
@@ -383,22 +379,24 @@ const HTML_PAGE = `<!DOCTYPE html>
     drawSelectionHighlight();
   }
 
+  // بوردر پررنگ برای پیکسل انتخاب شده
   function drawSelectionHighlight() {
     if (selectedPixelIndex < 0) return;
     const x = selectedPixelIndex % SIZE;
     const y = Math.floor(selectedPixelIndex / SIZE);
     
-    ctx.strokeStyle = '#06b6d4'; 
-    ctx.lineWidth = 0.2;
-    const offset = 0.15;
-    
-    ctx.beginPath(); ctx.moveTo(x + offset, y + offset + 0.2); ctx.lineTo(x + offset, y + offset); ctx.lineTo(x + offset + 0.2, y + offset); ctx.stroke();
-    ctx.beginPath(); ctx.moveTo(x + 1 - offset - 0.2, y + offset); ctx.lineTo(x + 1 - offset, y + offset); ctx.lineTo(x + 1 - offset, y + offset + 0.2); ctx.stroke();
-    ctx.beginPath(); ctx.moveTo(x + offset, y + 1 - offset - 0.2); ctx.lineTo(x + offset, y + 1 - offset); ctx.lineTo(x + offset + 0.2, y + 1 - offset); ctx.stroke();
-    ctx.beginPath(); ctx.moveTo(x + 1 - offset - 0.2, y + 1 - offset); ctx.lineTo(x + 1 - offset, y + 1 - offset); ctx.lineTo(x + 1 - offset, y + 1 - offset - 0.2); ctx.stroke();
+    // خط ضخیم فسفری (Bold)
+    ctx.strokeStyle = '#06b6d4';
+    ctx.lineWidth = 0.25;
+    ctx.strokeRect(x + 0.05, y + 0.05, 0.9, 0.9);
+
+    // خط سفید داخلی برای وضوح بیشتر
+    ctx.strokeStyle = '#ffffff';
+    ctx.lineWidth = 0.08;
+    ctx.strokeRect(x + 0.15, y + 0.15, 0.7, 0.7);
   }
 
-  // **اصلاح نهایی مختصات کلیک**
+  // اصلاح باگ کلیک (با استفاده از ماتریس تبدیل دقیق مرورگر)
   function handleCanvasInteraction(e) {
     e.preventDefault();
     if (isDragging) return;
@@ -407,7 +405,7 @@ const HTML_PAGE = `<!DOCTYPE html>
     const clientX = e.touches ? e.touches[0].clientX : e.clientX;
     const clientY = e.touches ? e.touches[0].clientY : e.clientY;
 
-    // محاسبه دقیق نسبت به عرض و ارتفاع فعلی بوم روی صفحه (حتی با زوم)
+    // محاسبه دقیق نسبت به مختصات واقعی بوم روی صفحه
     const x = Math.floor(((clientX - rect.left) / rect.width) * SIZE);
     const y = Math.floor(((clientY - rect.top) / rect.height) * SIZE);
     
@@ -464,9 +462,9 @@ const HTML_PAGE = `<!DOCTYPE html>
         ctx.fillStyle = data.color;
         ctx.fillRect(x, y, 1, 1);
         
-        // خطوط گرید را دوباره بکش تا پیکسل جدید از بقیه جدا شود
-        ctx.strokeStyle = 'rgba(0, 0, 0, 0.1)';
-        ctx.lineWidth = 0.05;
+        // خطوط گرید را دور پیکسل جدید بکش
+        ctx.strokeStyle = 'rgba(0, 0, 0, 0.15)';
+        ctx.lineWidth = 0.03;
         ctx.strokeRect(x, y, 1, 1);
         
         if (selectedPixelIndex >= 0) drawSelectionHighlight();
@@ -490,7 +488,7 @@ const HTML_PAGE = `<!DOCTYPE html>
 </html>`;
 
 // ============================================
-// Worker اصلی و Durable Object
+// Worker اصلی و Durable Object (32x32)
 // ============================================
 export default {
   async fetch(request, env) {
@@ -516,7 +514,7 @@ export class PixelRoom {
   constructor(state, env) {
     this.state = state;
     this.env = env;
-    this.pixels = new Array(96 * 96).fill('#ffffff');
+    this.pixels = new Array(32 * 32).fill('#ffffff'); // 32x32
 
     this.state.blockConcurrencyWhile(async () => {
       const stored = await this.state.storage.get('pixels');
