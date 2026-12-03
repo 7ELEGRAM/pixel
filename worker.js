@@ -1,4 +1,3 @@
-
 const SIZE = 100;
 const OLD_SIZE = 32;
 const HTML_PAGE = `<!DOCTYPE html>
@@ -347,7 +346,6 @@ header {
   opacity:0;
   cursor:pointer;
 }
-
 .grid-toggle {
   display:flex;
   align-items:center;
@@ -698,7 +696,7 @@ header {
   container.addEventListener('pointerup',endPointer);
   container.addEventListener('pointercancel',endPointer);
   container.addEventListener('lostpointercapture',endPointer);
-  container.addEventListener('contextmenu',e=>e.preventDefault());
+    container.addEventListener('contextmenu',e=>e.preventDefault());
 
   function selectPixel(clientX,clientY) {
     const rect = canvas.getBoundingClientRect();
@@ -855,19 +853,18 @@ header {
     }));
   });
 
-  document.getElementById('btn-clear').addEventListener('click',() => {
-    if (!confirm('آیا از پاک کردن کل بوم مطمئن هستید؟')) return;
-    if (!ws || ws.readyState!==WebSocket.OPEN) return;
-
-    ws.send(JSON.stringify({type:'clear'}));
-    selectedPixelIndex = -1;
-    btnPaint.disabled = true;
-  });
+  // پاک‌کردن بوم فقط از پنل ادمین و با مجوز سمت سرور انجام می‌شود.
+  document.getElementById('btn-clear').style.display = 'none';
 
   function connectWS() {
     const proto = location.protocol==='https:' ? 'wss:' : 'ws:';
 
-    ws = new WebSocket(proto+'//'+location.host+'/ws');
+    let nickname = localStorage.getItem('pixel_nickname');
+    if (!nickname) {
+      nickname = 'Player_' + Math.random().toString(36).slice(2, 7);
+      localStorage.setItem('pixel_nickname', nickname);
+    }
+    ws = new WebSocket(proto+'//'+location.host+'/ws?name='+encodeURIComponent(nickname));
 
     ws.onopen = () => {
       status.textContent = '● متصل';
@@ -877,6 +874,12 @@ header {
     ws.onmessage = ev => {
       let data;
       try {data=JSON.parse(ev.data);} catch {return;}
+
+      if (data.type==='error') {
+        status.textContent = data.message || 'خطای اتصال';
+        status.style.color = '#fb7185';
+        return;
+      }
 
       if (data.type==='init') {
         if (Array.isArray(data.pixels) && data.pixels.length===SIZE*SIZE) {
@@ -897,10 +900,20 @@ header {
       }
     };
 
-    ws.onclose = () => {
+    ws.onclose = (ev) => {
+      btnPaint.disabled = true;
+      if (ev.code === 4001) {
+        status.textContent = 'از بازی خارج شدی؛ برای ورود دوباره صفحه را تازه‌سازی کن';
+        status.style.color = '#fbbf24';
+        return;
+      }
+      if (ev.code === 4002) {
+        status.textContent = 'دسترسی بازی برای این حساب مسدود است';
+        status.style.color = '#fb7185';
+        return;
+      }
       status.textContent = '● اتصال مجدد...';
       status.style.color = '#fbbf24';
-      btnPaint.disabled = selectedPixelIndex<0;
       setTimeout(connectWS,2000);
     };
 
@@ -921,145 +934,448 @@ header {
 </body>
 </html>`;
 
+
+const ADMIN_HTML = `<!doctype html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#080812">
+<title>Pixel Arena | Admin</title>
+<link href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box}body{margin:0;min-height:100vh;background:#080812;color:#f8fafc;font-family:Vazirmatn,Tahoma,sans-serif;background-image:radial-gradient(ellipse at 50% 0%,#21163d,#080812 60%)}
+header{display:flex;align-items:center;justify-content:space-between;padding:18px 22px;border-bottom:1px solid #39285e;background:#0b0a16;position:sticky;top:0}
+h1{font-size:20px;margin:0;color:#c4b5fd}.sub{color:#9993ad;font-size:12px}
+main{max-width:1100px;margin:24px auto;padding:0 14px;display:grid;gap:16px}
+.card{background:#151326;border:1px solid #39285e;border-radius:16px;padding:17px;box-shadow:0 12px 35px #0005}
+.card h2{font-size:16px;margin:0 0 14px;color:#ddd6fe}
+.stats{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.stat{background:#0d0c19;border:1px solid #332650;border-radius:12px;padding:13px}.stat b{display:block;font-size:24px;color:#67e8f9}.stat span{font-size:11px;color:#aaa5c1}
+button,input,select{font:inherit}button{border:0;border-radius:10px;padding:9px 13px;color:white;background:#6d28d9;cursor:pointer;font-weight:700}button.danger{background:#be123c}button.secondary{background:#312e81}button:disabled{opacity:.5;cursor:not-allowed}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}input,select{min-width:0;background:#0b0a16;color:white;border:1px solid #514071;border-radius:9px;padding:10px}input{flex:1}
+table{width:100%;border-collapse:collapse;font-size:12px}th,td{text-align:right;padding:10px 7px;border-bottom:1px solid #302544;overflow-wrap:anywhere}th{color:#c4b5fd;font-weight:700}td{color:#e5e7eb}.muted{color:#9b95ad;font-size:11px}.empty{text-align:center;color:#9993ad;padding:20px}
+.notice{color:#fbbf24;font-size:12px;line-height:1.9}.top-actions{display:flex;gap:8px;align-items:center}
+@media(max-width:600px){header{padding:14px}h1{font-size:16px}.card{padding:12px}table{font-size:10px}th,td{padding:8px 4px}.hide-mobile{display:none}}
+</style>
+</head>
+<body>
+<header><div><h1>⚡ PIXEL ARENA — پنل مدیریت</h1><div class="sub">مدیریت کاربران و بوم نقاشی</div></div><div class="top-actions"><button class="secondary" onclick="location.href='/'">مشاهده بازی</button><button class="danger" id="logout">خروج</button></div></header>
+<main>
+<section class="stats">
+<div class="stat"><b id="onlineCount">0</b><span>کاربر آنلاین</span></div>
+<div class="stat"><b id="banCount">0</b><span>محرومیت فعال</span></div>
+</section>
+<section class="card">
+<h2>کاربران آنلاین</h2><div id="usersWrap"><div class="empty">در حال دریافت اطلاعات...</div></div>
+</section>
+<section class="card">
+<h2>افزودن محرومیت دستی</h2>
+<div class="row"><input id="manualUid" placeholder="شناسه کاربر (User ID)" autocomplete="off"><input id="manualName" placeholder="نام نمایشی (اختیاری)" autocomplete="off"><select id="manualDuration"><option value="3600000">۱ ساعت</option><option value="86400000">۱ روز</option><option value="604800000">۱ هفته</option><option value="custom">مدت دلخواه</option></select><input id="customHours" type="number" min="1" max="8760" value="2" style="max-width:105px" aria-label="ساعت دلخواه"><button id="addBan">ثبت محرومیت</button></div>
+<p class="notice">برای محرومیت دستی، شناسه کاربر را از فهرست کاربران آنلاین کپی کن. محرومیت‌ها بر اساس شناسه مرورگر هستند؛ با پاک‌کردن داده‌های مرورگر ممکن است کاربر شناسه تازه‌ای بگیرد.</p>
+</section>
+<section class="card">
+<h2>فهرست محرومان</h2><div id="bansWrap"><div class="empty">در حال دریافت اطلاعات...</div></div>
+</section>
+<section class="card">
+<h2>عملیات حساس</h2><p class="notice">پاک‌کردن بوم برای همه کاربران قابل مشاهده است و قابل بازگشت نیست.</p><button class="danger" id="clearCanvas">پاک‌کردن کل بوم</button>
+</section>
+</main>
+<script>
+const $=id=>document.getElementById(id);
+async function api(path,body){
+  const res=await fetch('/admin-api/'+path,{method:body?'POST':'GET',headers:body?{'Content-Type':'application/json'}:{},body:body?JSON.stringify(body):undefined,credentials:'same-origin'});
+  const data=await res.json().catch(()=>({error:'پاسخ نامعتبر سرور'}));
+  if(!res.ok) throw new Error(data.error||'درخواست ناموفق بود');
+  return data;
+}
+function esc(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
+function duration(){
+  const v=$('manualDuration').value;
+  return v==='custom'?Math.min(8760,Math.max(1,Number($('customHours').value)||1))*3600000:Number(v);
+}
+async function refresh(){
+  try{
+    const d=await api('state');
+    $('onlineCount').textContent=d.online.length;
+    $('banCount').textContent=d.bans.length;
+    $('usersWrap').innerHTML=d.online.length?'<table><thead><tr><th>نام</th><th>شناسه</th><th>اتصال</th><th>عملیات</th></tr></thead><tbody>'+d.online.map(u=>'<tr><td>'+esc(u.nickname)+'</td><td dir="ltr">'+esc(u.uid)+'</td><td>'+u.connections+'</td><td><div class="row"><button class="secondary" data-copy="'+esc(u.uid)+'">کپی شناسه</button><button class="danger" data-kick="'+esc(u.uid)+'">اخراج</button><button data-ban="'+esc(u.uid)+'">محروم‌سازی</button></div></td></tr>').join('')+'</tbody></table>':'<div class="empty">کاربری آنلاین نیست</div>';
+    $('bansWrap').innerHTML=d.bans.length?'<table><thead><tr><th>نام</th><th>شناسه</th><th>پایان محرومیت</th><th>عملیات</th></tr></thead><tbody>'+d.bans.map(b=>'<tr><td>'+esc(b.nickname||'—')+'</td><td dir="ltr">'+esc(b.uid)+'</td><td>'+new Date(b.expiresAt).toLocaleString('fa-IR')+'</td><td><button class="secondary" data-unban="'+esc(b.uid)+'">رفع محرومیت</button></td></tr>').join('')+'</tbody></table>':'<div class="empty">فهرست محرومیت خالی است</div>';
+  }catch(e){$('usersWrap').innerHTML='<div class="empty">'+esc(e.message)+'</div>';}
+}
+document.addEventListener('click',async e=>{
+ const t=e.target;
+ try{
+  if(t.dataset.copy){await navigator.clipboard.writeText(t.dataset.copy);t.textContent='کپی شد';}
+  if(t.dataset.kick){if(confirm('این کاربر از بازی خارج شود؟')){await api('kick',{uid:t.dataset.kick});await refresh();}}
+  if(t.dataset.ban){const h=prompt('مدت محرومیت به ساعت؟ (۱ تا ۸۷۶۰)', '24');if(h!==null){const hours=Math.min(8760,Math.max(1,Number(h)||1));await api('ban',{uid:t.dataset.ban,durationMs:hours*3600000});await refresh();}}
+  if(t.dataset.unban){await api('unban',{uid:t.dataset.unban});await refresh();}
+ }catch(err){alert(err.message);}
+});
+$('addBan').onclick=async()=>{try{const uid=$('manualUid').value.trim();if(!uid)throw new Error('شناسه کاربر را وارد کن');await api('add-ban',{uid,nickname:$('manualName').value.trim(),durationMs:duration()});$('manualUid').value='';$('manualName').value='';await refresh();}catch(e){alert(e.message);}};
+$('clearCanvas').onclick=async()=>{if(confirm('کل نقاشی برای همه کاربران پاک شود؟ این کار قابل بازگشت نیست.')){try{await api('clear');alert('بوم پاک شد');}catch(e){alert(e.message);}}};
+$('logout').onclick=async()=>{await fetch('/admin-logout',{method:'POST',credentials:'same-origin'});location.href='/';};
+refresh();setInterval(refresh,5000);
+</script>
+</body></html>`;
+
+function json(data, status=200, headers={}) {
+  return new Response(JSON.stringify(data), {
+    status,
+    headers: { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store', ...headers }
+  });
+}
+
+function getCookie(request, name) {
+  const raw = request.headers.get('Cookie') || '';
+  for (const part of raw.split(';')) {
+    const i = part.indexOf('=');
+    if (i < 0) continue;
+    if (part.slice(0, i).trim() === name) return decodeURIComponent(part.slice(i + 1).trim());
+  }
+  return null;
+}
+
+function randomId() {
+  return crypto.randomUUID().replace(/-/g, '');
+}
+
+function b64url(bytes) {
+  let binary = '';
+  for (const b of bytes) binary += String.fromCharCode(b);
+  return btoa(binary).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/g, '');
+}
+async function hmac(secret, value) {
+  const key = await crypto.subtle.importKey(
+    'raw', new TextEncoder().encode(secret),
+    { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']
+  );
+  return new Uint8Array(await crypto.subtle.sign('HMAC', key, new TextEncoder().encode(value)));
+}
+
+async function createAdminSession(secret) {
+  const expires = String(Date.now() + 8 * 60 * 60 * 1000);
+  return expires + '.' + b64url(await hmac(secret, expires));
+}
+
+async function verifyAdminSession(request, secret) {
+  if (!secret) return false;
+  const token = getCookie(request, 'pa_admin');
+  if (!token) return false;
+  const [expires, signature, extra] = token.split('.');
+  if (extra || !/^\d{13}$/.test(expires || '') || Number(expires) < Date.now() || Number(expires) > Date.now() + 8 * 60 * 60 * 1000 + 60000) return false;
+  const expected = b64url(await hmac(secret, expires));
+  if (expected.length !== (signature || '').length) return false;
+  let diff = 0;
+  for (let i = 0; i < expected.length; i++) diff |= expected.charCodeAt(i) ^ signature.charCodeAt(i);
+  return diff === 0;
+}
+
+async function sameSecret(a, b) {
+  if (typeof a !== 'string' || typeof b !== 'string') return false;
+  const [x, y] = await Promise.all([
+    crypto.subtle.digest('SHA-256', new TextEncoder().encode(a)),
+    crypto.subtle.digest('SHA-256', new TextEncoder().encode(b))
+  ]);
+  const aa = new Uint8Array(x), bb = new Uint8Array(y);
+  let diff = 0;
+  for (let i = 0; i < aa.length; i++) diff |= aa[i] ^ bb[i];
+  return diff === 0;
+}
+
+const COOKIE_BASE = 'Path=/; Secure; HttpOnly; SameSite=Strict';
+
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
+    const secure = url.protocol === 'https:';
 
-    if (url.pathname === '/ws') {
-      if (request.headers.get('Upgrade') !== 'websocket') {
-        return new Response('Expected WebSocket',{status:426});
-      }
-
-      const id = env.PIXEL_ROOM.idFromName('global');
-      const stub = env.PIXEL_ROOM.get(id);
-      return stub.fetch(request);
-    }
-
-    if (url.pathname === '/' || url.pathname === '/index.html') {
-      return new Response(HTML_PAGE,{
-        headers:{
-          'Content-Type':'text/html; charset=utf-8',
-          'Cache-Control':'no-cache'
+    if (url.pathname.startsWith('/admin-access/')) {
+      if (request.method !== 'GET') return new Response('Method not allowed', { status: 405 });
+      if (!env.ADMIN_LINK_TOKEN || !env.ADMIN_SESSION_SECRET) return new Response('Admin secrets are not configured', { status: 503 });
+      const supplied = decodeURIComponent(url.pathname.slice('/admin-access/'.length));
+      if (!await sameSecret(supplied, env.ADMIN_LINK_TOKEN)) return new Response('404', { status: 404 });
+      const session = await createAdminSession(env.ADMIN_SESSION_SECRET);
+      return new Response(null, {
+        status: 302,
+        headers: {
+          'Location': '/admin',
+          'Cache-Control': 'no-store',
+          'Set-Cookie': 'pa_admin=' + encodeURIComponent(session) + '; ' + COOKIE_BASE + '; Max-Age=28800'
         }
       });
     }
 
-    return new Response('404',{status:404});
+    if (url.pathname === '/admin') {
+      if (!await verifyAdminSession(request, env.ADMIN_SESSION_SECRET)) {
+        return new Response('برای ورود، از لینک اختصاصی ادمین استفاده کن.', { status: 401, headers: { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store' } });
+      }
+      return new Response(ADMIN_HTML, { headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' } });
+    }
+
+    if (url.pathname === '/admin-logout') {
+      if (request.method !== 'POST') return new Response('Method not allowed', { status: 405 });
+      return new Response(null, { status: 204, headers: { 'Set-Cookie': 'pa_admin=; ' + COOKIE_BASE + '; Max-Age=0' } });
+    }
+
+    if (url.pathname.startsWith('/admin-api/')) {
+      if (!await verifyAdminSession(request, env.ADMIN_SESSION_SECRET)) return json({ error: 'دسترسی غیرمجاز' }, 401);
+      if (request.method === 'POST' && request.headers.get('Origin') !== url.origin) return json({ error: 'درخواست نامعتبر' }, 403);
+      const action = url.pathname.slice('/admin-api/'.length);
+      const allowed = new Set(['state', 'kick', 'ban', 'unban', 'add-ban', 'clear']);
+      if (!allowed.has(action)) return json({ error: 'مسیر نامعتبر' }, 404);
+      if (action === 'state' && request.method !== 'GET') return json({ error: 'Method not allowed' }, 405);
+      if (action !== 'state' && request.method !== 'POST') return json({ error: 'Method not allowed' }, 405);
+      let body = {};
+      if (request.method === 'POST') {
+        try { body = await request.json(); } catch { return json({ error: 'JSON نامعتبر' }, 400); }
+      }
+      const stub = env.PIXEL_ROOM.get(env.PIXEL_ROOM.idFromName('global'));
+      const internal = new Request('https://pixel-room.internal/admin/' + action, {
+        method: action === 'state' ? 'GET' : 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: action === 'state' ? undefined : JSON.stringify(body)
+      });
+      return stub.fetch(internal);
+    }
+
+    if (url.pathname === '/ws') {
+      if (request.headers.get('Upgrade') !== 'websocket') return new Response('Expected WebSocket', { status: 426 });
+      const id = env.PIXEL_ROOM.idFromName('global');
+      return env.PIXEL_ROOM.get(id).fetch(request);
+    }
+
+    if (url.pathname === '/' || url.pathname === '/index.html') {
+      let uid = getCookie(request, 'pa_uid');
+      const headers = {
+        'Content-Type': 'text/html; charset=utf-8',
+        'Cache-Control': 'no-cache'
+      };
+      if (!uid || !/^[a-f0-9]{32}$/i.test(uid)) {
+        uid = randomId();
+        headers['Set-Cookie'] = 'pa_uid=' + uid + '; Path=/; Secure; HttpOnly; SameSite=Lax; Max-Age=31536000';
+      }
+      return new Response(HTML_PAGE, { headers });
+    }
+
+    return new Response('404', { status: 404 });
   }
 };
 
 export class PixelRoom {
-  constructor(state,env) {
+  constructor(state, env) {
     this.state = state;
     this.env = env;
-    this.pixels = new Array(SIZE*SIZE).fill('#ffffff');
-
+    this.pixels = new Array(SIZE * SIZE).fill('#ffffff');
     this.state.blockConcurrencyWhile(async () => {
       const stored = await this.state.storage.get('pixels');
-
       if (Array.isArray(stored)) {
-        if (stored.length === SIZE*SIZE) {
+        if (stored.length === SIZE * SIZE) {
           this.pixels = stored;
-        }
-
-        else if (stored.length === OLD_SIZE*OLD_SIZE) {
-          // انتقال نقاشی قبلی 32x32 به مرکز بوم 100x100
-          const offset = Math.floor((SIZE-OLD_SIZE)/2);
-
-          for (let y=0;y<OLD_SIZE;y++) {
-            for (let x=0;x<OLD_SIZE;x++) {
-              const oldIndex = y*OLD_SIZE+x;
-              const newIndex = (y+offset)*SIZE+(x+offset);
-
-              this.pixels[newIndex] = stored[oldIndex] || '#ffffff';
+        } else if (stored.length === OLD_SIZE * OLD_SIZE) {
+          const offset = Math.floor((SIZE - OLD_SIZE) / 2);
+          for (let y = 0; y < OLD_SIZE; y++) {
+            for (let x = 0; x < OLD_SIZE; x++) {
+              this.pixels[(y + offset) * SIZE + (x + offset)] = stored[y * OLD_SIZE + x] || '#ffffff';
             }
           }
-
-          await this.state.storage.put('pixels',this.pixels);
+          await this.state.storage.put('pixels', this.pixels);
         }
       }
     });
   }
 
   async fetch(request) {
+    const url = new URL(request.url);
+
+    if (url.pathname.startsWith('/admin/')) {
+      let body = {};
+      if (request.method === 'POST') {
+        try { body = await request.json(); } catch { return json({ error: 'JSON نامعتبر' }, 400); }
+      }
+      try {
+        if (url.pathname === '/admin/state' && request.method === 'GET') {
+          return json(await this.adminState());
+        }
+        if (url.pathname === '/admin/kick' && request.method === 'POST') {
+          return json(await this.kick(body.uid));
+        }
+        if ((url.pathname === '/admin/ban' || url.pathname === '/admin/add-ban') && request.method === 'POST') {
+          return json(await this.ban(body));
+        }
+        if (url.pathname === '/admin/unban' && request.method === 'POST') {
+          return json(await this.unban(body.uid));
+        }
+        if (url.pathname === '/admin/clear' && request.method === 'POST') {
+          this.pixels = new Array(SIZE * SIZE).fill('#ffffff');
+          await this.state.storage.put('pixels', this.pixels);
+          this.broadcast(JSON.stringify({ type: 'init', pixels: this.pixels }));
+          return json({ ok: true });
+        }
+        return json({ error: 'مسیر داخلی نامعتبر' }, 404);
+      } catch (e) {
+        return json({ error: e.message || 'خطای داخلی' }, 500);
+      }
+    }
+
+    if (request.headers.get('Upgrade') !== 'websocket') return new Response('Expected WebSocket', { status: 426 });
+    const uid = getCookie(request, 'pa_uid');
+    if (!uid || !/^[a-f0-9]{32}$/i.test(uid)) return new Response('ابتدا صفحه بازی را باز کن.', { status: 403 });
+    const bans = await this.getBans();
+    const ban = bans[uid];
+
+    const nickname = this.cleanNickname(new URL(request.url).searchParams.get('name'));
     const pair = new WebSocketPair();
-    const [client,server] = Object.values(pair);
-
+    const [client, server] = Object.values(pair);
     this.state.acceptWebSocket(server);
+    server.serializeAttachment({ uid, nickname, joinedAt: Date.now() });
 
-    server.send(JSON.stringify({
-      type:'init',
-      pixels:this.pixels
-    }));
+    if (ban && ban.expiresAt > Date.now()) {
+      try { server.close(4002, 'BANNED'); } catch {}
+      return new Response(null, { status: 101, webSocket: client });
+    }
 
+    server.send(JSON.stringify({ type: 'init', pixels: this.pixels }));
     this.broadcastOnlineCount();
-
-    return new Response(null,{
-      status:101,
-      webSocket:client
-    });
+    return new Response(null, { status: 101, webSocket: client });
   }
 
-  async webSocketMessage(ws,message) {
-    let data;
+  cleanNickname(value) {
+    const name = String(value || '').replace(/[<>\u0000-\u001f]/g, '').trim().slice(0, 24);
+    return name || 'Player';
+  }
 
-    try {
-      data = JSON.parse(message);
-    } catch {
+  attachment(ws) {
+    try { return ws.deserializeAttachment() || {}; } catch { return {}; }
+  }
+
+  async getBans() {
+    const bans = (await this.state.storage.get('bans')) || {};
+    const now = Date.now();
+    let changed = false;
+    for (const [uid, ban] of Object.entries(bans)) {
+      if (!ban || !Number.isFinite(ban.expiresAt) || ban.expiresAt <= now) {
+        delete bans[uid];
+        changed = true;
+      }
+    }
+    if (changed) await this.state.storage.put('bans', bans);
+    return bans;
+  }
+
+  async scheduleBanAlarm(bans) {
+    const expiries = Object.values(bans).map(b => b.expiresAt).filter(t => Number.isFinite(t) && t > Date.now());
+    if (!expiries.length) {
+      await this.state.storage.deleteAlarm();
+      return;
+    }
+    await this.state.storage.setAlarm(Math.min(...expiries));
+  }
+
+  async alarm() {
+    const bans = await this.getBans();
+    await this.scheduleBanAlarm(bans);
+  }
+
+  async adminState() {
+    const onlineMap = new Map();
+    for (const ws of this.state.getWebSockets()) {
+      const a = this.attachment(ws);
+      if (!a.uid) continue;
+      const item = onlineMap.get(a.uid) || { uid: a.uid, nickname: a.nickname || 'Player', connections: 0 };
+      item.connections++;
+      onlineMap.set(a.uid, item);
+    }
+    const bans = await this.getBans();
+    return {
+      online: Array.from(onlineMap.values()).sort((a, b) => a.nickname.localeCompare(b.nickname)),
+      bans: Object.values(bans).sort((a, b) => a.expiresAt - b.expiresAt)
+    };
+  }
+
+  async kick(uid) {
+    if (typeof uid === 'string') uid = uid.toLowerCase();
+    if (typeof uid !== 'string' || !/^[a-f0-9]{32}$/i.test(uid)) throw new Error('شناسه کاربر نامعتبر است');
+    let count = 0;
+    for (const ws of this.state.getWebSockets()) {
+      if (this.attachment(ws).uid === uid) {
+        try { ws.close(4001, 'KICKED'); count++; } catch {}
+      }
+    }
+    return { ok: true, kicked: count };
+  }
+
+  async ban(body) {
+    const uid = String(body.uid || '').trim().toLowerCase();
+    if (!/^[a-f0-9]{32}$/i.test(uid)) throw new Error('شناسه کاربر نامعتبر است');
+    const durationMs = Number(body.durationMs);
+    if (!Number.isFinite(durationMs) || durationMs < 60000 || durationMs > 365 * 24 * 60 * 60 * 1000) {
+      throw new Error('مدت محرومیت باید بین یک دقیقه تا یک سال باشد');
+    }
+    const bans = await this.getBans();
+    const online = this.state.getWebSockets().map(ws => this.attachment(ws)).find(a => a.uid === uid);
+    const nickname = this.cleanNickname(body.nickname || (online && online.nickname) || 'Player');
+    const record = { uid, nickname, createdAt: Date.now(), expiresAt: Date.now() + durationMs };
+    bans[uid] = record;
+    await this.state.storage.put('bans', bans);
+    await this.scheduleBanAlarm(bans);
+    let disconnected = 0;
+    for (const ws of this.state.getWebSockets()) {
+      if (this.attachment(ws).uid === uid) {
+        try { ws.close(4002, 'BANNED'); disconnected++; } catch {}
+      }
+    }
+    return { ok: true, ban: record, disconnected };
+  }
+
+  async unban(uid) {
+    if (typeof uid === 'string') uid = uid.toLowerCase();
+    if (typeof uid !== 'string' || !/^[a-f0-9]{32}$/i.test(uid)) throw new Error('شناسه کاربر نامعتبر است');
+    const bans = await this.getBans();
+    const existed = !!bans[uid];
+    delete bans[uid];
+    await this.state.storage.put('bans', bans);
+    await this.scheduleBanAlarm(bans);
+    return { ok: true, removed: existed };
+  }
+
+  async webSocketMessage(ws, message) {
+    let data;
+    try { data = JSON.parse(typeof message === 'string' ? message : ''); } catch { return; }
+    const attachment = this.attachment(ws);
+    if (!attachment.uid) return;
+    const bans = await this.getBans();
+    if (bans[attachment.uid]) {
+      try { ws.close(4002, 'BANNED'); } catch {}
       return;
     }
 
-    if (data.type==='paint') {
-      const {index,color} = data;
-
-      if (!Number.isInteger(index) || index<0 || index>=this.pixels.length) return;
-      if (typeof color!=='string' || !/^#[0-9a-fA-F]{6}$/.test(color)) return;
-
+    if (data.type === 'paint') {
+      const { index, color } = data;
+      if (!Number.isInteger(index) || index < 0 || index >= this.pixels.length) return;
+      if (typeof color !== 'string' || !/^#[0-9a-fA-F]{6}$/.test(color)) return;
       this.pixels[index] = color;
-
-      await this.state.storage.put('pixels',this.pixels);
-
-      this.broadcast(JSON.stringify({
-        type:'update',
-        index,
-        color
-      }));
+      await this.state.storage.put('pixels', this.pixels);
+      this.broadcast(JSON.stringify({ type: 'update', index, color }));
     }
-
-    else if (data.type==='clear') {
-      this.pixels = new Array(SIZE*SIZE).fill('#ffffff');
-
-      await this.state.storage.put('pixels',this.pixels);
-
-      this.broadcast(JSON.stringify({
-        type:'init',
-        pixels:this.pixels
-      }));
-    }
+    // پیام clear از WebSocket عمداً پذیرفته نمی‌شود؛ پاک‌کردن فقط از API ادمین است.
   }
 
-  async webSocketClose(ws) {
+  async webSocketClose() {
     this.broadcastOnlineCount();
   }
 
-  async webSocketError(ws) {
+  async webSocketError() {
     this.broadcastOnlineCount();
   }
 
   broadcast(message) {
     for (const ws of this.state.getWebSockets()) {
-      try {
-        ws.send(message);
-      } catch {}
+      try { ws.send(message); } catch {}
     }
   }
 
   broadcastOnlineCount() {
-    const count = this.state.getWebSockets().length;
-
-    this.broadcast(JSON.stringify({
-      type:'count',
-      count
-    }));
+    this.broadcast(JSON.stringify({ type: 'count', count: this.state.getWebSockets().length }));
   }
 }
