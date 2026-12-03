@@ -1,7 +1,7 @@
 const SIZE = 100;
 const OLD_SIZE = 32;
 const HTML_PAGE = `<!DOCTYPE html>
-```javascript
+javascript
 const SIZE = 100;
 const OLD_SIZE = 32;
 const HTML_PAGE = `<!DOCTYPE html>
