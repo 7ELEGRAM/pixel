@@ -1014,7 +1014,7 @@ document.addEventListener('click',async e=>{
  }catch(err){alert(err.message);}
 });
 $('addBan').onclick=async()=>{try{const uid=$('manualUid').value.trim();if(!uid)throw new Error('شناسه کاربر را وارد کن');await api('add-ban',{uid,nickname:$('manualName').value.trim(),durationMs:duration()});$('manualUid').value='';$('manualName').value='';await refresh();}catch(e){alert(e.message);}};
-$('clearCanvas').onclick=async()=>{if(confirm('کل نقاشی برای همه کاربران پاک شود؟ این کار قابل بازگشت نیست.')){try{await api('clear');alert('بوم پاک شد');}catch(e){alert(e.message);}}};
+$('clearCanvas').onclick=async()=>{if(confirm('کل نقاشی برای همه کاربران پاک شود؟ این کار قابل بازگشت نیست.')){try{await api('clear', {});alert('بوم پاک شد');}catch(e){alert(e.message);}}};
 $('logout').onclick=async()=>{await fetch('/admin-logout',{method:'POST',credentials:'same-origin'});location.href='/';};
 refresh();setInterval(refresh,5000);
 </script>
