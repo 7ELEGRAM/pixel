@@ -1,6 +1,10 @@
 const SIZE = 100;
 const OLD_SIZE = 32;
 const HTML_PAGE = `<!DOCTYPE html>
+```javascript
+const SIZE = 100;
+const OLD_SIZE = 32;
+const HTML_PAGE = `<!DOCTYPE html>
 <html lang="fa" dir="rtl">
 <head>
 <meta charset="UTF-8">
@@ -346,6 +350,7 @@ header {
   opacity:0;
   cursor:pointer;
 }
+
 .grid-toggle {
   display:flex;
   align-items:center;
@@ -556,7 +561,7 @@ header {
     panY = clientY - centerY - worldY * newScale;
 
     scale = newScale;
-    updateTransform();
+        updateTransform();
   }
 
   function zoomCenter(factor) {
@@ -696,7 +701,7 @@ header {
   container.addEventListener('pointerup',endPointer);
   container.addEventListener('pointercancel',endPointer);
   container.addEventListener('lostpointercapture',endPointer);
-    container.addEventListener('contextmenu',e=>e.preventDefault());
+  container.addEventListener('contextmenu',e=>e.preventDefault());
 
   function selectPixel(clientX,clientY) {
     const rect = canvas.getBoundingClientRect();
@@ -836,7 +841,7 @@ header {
 
     document.getElementById('hint').style.opacity = '1';
     setTimeout(() => {
-      document.getElementById('hint').style.opacity = '0';
+          document.getElementById('hint').style.opacity = '0';
     },2500);
   }
 
@@ -1045,6 +1050,7 @@ function b64url(bytes) {
   for (const b of bytes) binary += String.fromCharCode(b);
   return btoa(binary).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/g, '');
 }
+
 async function hmac(secret, value) {
   const key = await crypto.subtle.importKey(
     'raw', new TextEncoder().encode(secret),
@@ -1083,7 +1089,7 @@ async function sameSecret(a, b) {
   return diff === 0;
 }
 
-const COOKIE_BASE = 'Path=/; Secure; HttpOnly; SameSite=Strict';
+const COOKIE_BASE = 'Path=/; Secure; HttpOnly; SameSite=Lax';
 
 export default {
   async fetch(request, env) {
@@ -1115,7 +1121,7 @@ export default {
 
     if (url.pathname === '/admin-logout') {
       if (request.method !== 'POST') return new Response('Method not allowed', { status: 405 });
-      return new Response(null, { status: 204, headers: { 'Set-Cookie': 'pa_admin=; ' + COOKIE_BASE + '; Max-Age=0' } });
+            return new Response(null, { status: 204, headers: { 'Set-Cookie': 'pa_admin=; ' + COOKIE_BASE + '; Max-Age=0' } });
     }
 
     if (url.pathname.startsWith('/admin-api/')) {
