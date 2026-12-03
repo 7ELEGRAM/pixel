@@ -1,10 +1,6 @@
 const SIZE = 100;
 const OLD_SIZE = 32;
 const HTML_PAGE = `<!DOCTYPE html>
-javascript
-const SIZE = 100;
-const OLD_SIZE = 32;
-const HTML_PAGE = `<!DOCTYPE html>
 <html lang="fa" dir="rtl">
 <head>
 <meta charset="UTF-8">
